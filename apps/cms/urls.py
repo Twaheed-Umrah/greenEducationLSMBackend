@@ -1,0 +1,41 @@
+from django.urls import path
+
+from . import views_admin as A
+from . import views_public as P
+
+urlpatterns = [
+    path("cms/home/", P.HomeView.as_view()),
+    path("cms/pages/", P.PageListView.as_view()),
+    path("cms/pages/<slug:slug>/", P.PageDetailView.as_view()),
+    path("cms/faqs/", P.FAQListView.as_view()),
+    path("cms/menus/", P.MenuView.as_view()),
+    path("cms/sitemap/", P.SitemapView.as_view()),
+    path("cms/contact/", P.ContactView.as_view()),
+    path("cms/newsletter/subscribe/", P.NewsletterSubscribeView.as_view()),
+    path("cms/newsletter/confirm/", P.NewsletterConfirmView.as_view()),
+    path("cms/newsletter/unsubscribe/", P.NewsletterUnsubscribeView.as_view()),
+    path("blog/", P.BlogListView.as_view()),
+    path("blog/categories/", P.BlogCategoriesView.as_view()),
+    path("blog/<slug:slug>/", P.BlogDetailView.as_view()),
+    path("admin/cms/menus/", A.MenuAdminView.as_view()),
+    path("admin/cms/contact/", A.ContactInboxView.as_view()),
+    path("admin/cms/contact/<int:pk>/", A.ContactDetailView.as_view()),
+    path("admin/cms/subscribers/", A.SubscribersView.as_view()),
+    path("admin/cms/subscribers/export/", A.SubscribersExportView.as_view()),
+    path("admin/cms/banners/", A.BannerList.as_view()),
+    path("admin/cms/banners/<int:pk>/", A.BannerDetail.as_view()),
+    path("admin/cms/testimonials/", A.TestimonialList.as_view()),
+    path("admin/cms/testimonials/<int:pk>/", A.TestimonialDetail.as_view()),
+    path("admin/cms/partners/", A.PartnerList.as_view()),
+    path("admin/cms/partners/<int:pk>/", A.PartnerDetail.as_view()),
+    path("admin/cms/sections/", A.SectionList.as_view()),
+    path("admin/cms/sections/<int:pk>/", A.SectionDetail.as_view()),
+    path("admin/cms/pages/", A.PageList.as_view()),
+    path("admin/cms/pages/<int:pk>/", A.PageDetail.as_view()),
+    path("admin/cms/faqs/", A.FAQList.as_view()),
+    path("admin/cms/faqs/<int:pk>/", A.FAQDetail.as_view()),
+    path("admin/cms/blog/posts/", A.PostList.as_view()),
+    path("admin/cms/blog/posts/<int:pk>/", A.PostDetail.as_view()),
+    path("admin/cms/blog/categories/", A.BlogCatList.as_view()),
+    path("admin/cms/blog/categories/<int:pk>/", A.BlogCatDetail.as_view()),
+]
