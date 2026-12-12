@@ -5,16 +5,16 @@ from .models import Permission, Role, UserRole
 
 @admin.register(Permission)
 class PermissionAdmin(admin.ModelAdmin):
-    list_display = ("id", "code", "resource", "name")
+    list_display = ("id", "code", "resource", "description")
     list_filter = ("resource",)
-    search_fields = ("code", "name")
+    search_fields = ("code", "description")
 
 
 @admin.register(Role)
 class RoleAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "slug", "rank", "is_system")
+    list_display = ("id", "name", "code", "is_system")
     list_filter = ("is_system",)
-    search_fields = ("name", "slug")
+    search_fields = ("name", "code")
 
 
 @admin.register(UserRole)

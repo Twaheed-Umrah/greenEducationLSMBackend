@@ -32,16 +32,16 @@ from .models import (
 
 @admin.register(LiveClass)
 class LiveClassAdmin(admin.ModelAdmin):
-    list_display = ("id", "title", "course", "host", "provider", "start_at", "is_cancelled")
+    list_display = ("id", "title", "course", "created_by", "provider", "start_at", "is_cancelled")
     list_filter = ("provider", "is_cancelled")
     search_fields = ("title", "course__title")
 
 
 @admin.register(SupportTicket)
 class SupportTicketAdmin(admin.ModelAdmin):
-    list_display = ("id", "number", "subject", "user", "status", "priority", "assigned_to", "created_at")
-    list_filter = ("status", "priority")
-    search_fields = ("number", "subject", "user__email")
+    list_display = ("id", "number", "subject", "category", "user", "status", "priority", "assigned_to", "created_at")
+    list_filter = ("status", "priority", "category")
+    search_fields = ("subject", "user__email")
 
 
 auto_register(

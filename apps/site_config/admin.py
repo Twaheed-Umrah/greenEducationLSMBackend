@@ -19,9 +19,9 @@ class FeatureToggleAdmin(admin.ModelAdmin):
 
 @admin.register(WebhookEndpoint)
 class WebhookEndpointAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "url", "is_active", "created_at")
+    list_display = ("id", "url", "is_active", "last_status", "created_at")
     list_filter = ("is_active",)
-    search_fields = ("name", "url")
+    search_fields = ("url",)
 
 
 @admin.register(ApiKey)
@@ -29,4 +29,4 @@ class ApiKeyAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "prefix", "is_active", "last_used_at", "created_at")
     list_filter = ("is_active",)
     search_fields = ("name", "prefix")
-    exclude = ("secret_hash",)
+    exclude = ("key_hash",)
