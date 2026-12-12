@@ -199,7 +199,7 @@ EDITABLE = {
     "gst_rate_percent": ("GST %", _dec_range(0, 40)), "default_commission_percent": ("Default platform commission %", _dec_range(0, 100)), "tds_percent": ("TDS %", _dec_range(0, 40)),
     "refund_window_days": ("Refund window (days)", _int_range(0, 365)), "refund_max_progress_percent": ("Refund allowed up to progress %", _int_range(0, 100)),
     "review_min_progress_percent": ("Progress needed to review %", _int_range(0, 100)), "min_payout_amount": ("Minimum payout", _dec_range(0, 1000000)),
-    "maintenance_message": ("Maintenance message", _text(300, False)), "password_min_length": ("Minimum password length", _int_range(8, 64)),
+    "maintenance_message": ("Maintenance message", _text(300, False)), "password_min_length": ("Minimum password length", _int_range(6, 64)),
     "certificate_default_min_score": ("Default certificate min. quiz score %", _int_range(0, 100)),
     "seo_default_title": ("Default SEO title", _text(70)), "seo_default_description": ("Default SEO description", _text(170)),
     "google_analytics_id": ("Google Analytics ID", _tracking_id), "meta_pixel_id": ("Meta Pixel ID", _tracking_id), "google_site_verification": ("Search console verification", _tracking_id),
@@ -208,7 +208,7 @@ DEFAULTS.setdefault("logo_url", lambda: "")
 DEFAULTS.setdefault("favicon_url", lambda: "")
 DEFAULTS.setdefault("default_language", lambda: "en")
 DEFAULTS.setdefault("display_timezone", lambda: settings.TIME_ZONE)
-DEFAULTS.setdefault("password_min_length", lambda: 10)
+DEFAULTS.setdefault("password_min_length", lambda: 6)
 DEFAULTS.setdefault("certificate_default_min_score", lambda: 0)
 for _k in ("seo_default_title", "seo_default_description", "google_analytics_id", "meta_pixel_id", "google_site_verification"):
     DEFAULTS.setdefault(_k, lambda: "")

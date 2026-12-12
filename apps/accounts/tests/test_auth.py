@@ -37,8 +37,8 @@ def test_duplicate_registration_is_indistinguishable(client, otp_box):
 
 def test_registration_requires_consent_and_strong_password(client):
     assert register(client, accept_terms=False).status_code == 400
-    assert register(client, password="short").status_code == 400
-    assert register(client, password="password1234").status_code == 400
+    assert register(client, password="12345").status_code == 400
+    assert register(client, email="digits@example.com", password="123456").status_code == 201
     assert not User.objects.filter(email="asha@example.com").exists()
 
 
