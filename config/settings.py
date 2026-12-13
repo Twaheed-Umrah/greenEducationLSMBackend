@@ -156,6 +156,7 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))              # public: thumbnails, banners
+SERVE_MEDIA = env.bool("SERVE_MEDIA", default=True)
 PRIVATE_MEDIA_ROOT = Path(env("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "private_media")))  # never served directly
 SIGNED_URL_TTL_SECONDS = env.int("SIGNED_URL_TTL_SECONDS", default=900)
 UPLOAD_MAX_MB = {"image": 5, "video": env.int("UPLOAD_MAX_VIDEO_MB", default=1024), "document": 50, "audio": 100, "subtitle": 1, "submission": 25}

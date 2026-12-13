@@ -53,15 +53,27 @@ def _png_bytes(width: int, height: int, bg: tuple[int, int, int], accent: tuple[
     return buf.getvalue()
 
 
-def _partner_logo_bytes(name: str) -> bytes:
-    img = Image.new("RGBA", (280, 80), (255, 255, 255, 0))
+def _partner_logo_bytes(name: str, idx: int = 0) -> bytes:
+    img = Image.new("RGBA", (320, 88), (255, 255, 255, 0))
     draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle([4, 8, 276, 72], radius=10, fill=(248, 250, 252, 255), outline=(226, 232, 240, 255), width=2)
+    draw.rounded_rectangle([2, 6, 318, 82], radius=12, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=2)
+    colors = [(5, 150, 105, 255), (37, 99, 235, 255), (124, 58, 237, 255)]
+    accent = colors[idx % len(colors)]
+    # Clean geometric brand emblem on the left
+    if idx % 3 == 0:
+        draw.rounded_rectangle([18, 22, 62, 66], radius=8, fill=accent)
+        draw.rectangle([29, 33, 51, 55], outline=(255, 255, 255, 255), width=3)
+    elif idx % 3 == 1:
+        draw.polygon([(40, 20), (64, 66), (16, 66)], fill=accent)
+        draw.polygon([(40, 36), (52, 60), (28, 60)], fill=(255, 255, 255, 255))
+    else:
+        draw.ellipse([18, 22, 62, 66], fill=accent)
+        draw.ellipse([30, 34, 50, 54], fill=(255, 255, 255, 255))
     try:
-        font = ImageFont.load_default(size=22)
+        font = ImageFont.load_default(size=24)
     except TypeError:
         font = ImageFont.load_default()
-    draw.text((28, 28), name[:20], fill=(15, 23, 42, 255), font=font)
+    draw.text((78, 30), name[:20], fill=(15, 23, 42, 255), font=font)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
@@ -90,12 +102,12 @@ def _attach_photo(field, filename: str, url: str, width: int, height: int, bg: t
     field.save(filename, ContentFile(data), save=True)
 
 
-def _attach_partner_logo(field, filename: str, name: str, force: bool = False):
+def _attach_partner_logo(field, filename: str, name: str, idx: int = 0, force: bool = False):
     if field and not force:
         return
     if field:
         field.delete(save=False)
-    field.save(filename, ContentFile(_partner_logo_bytes(name)), save=True)
+    field.save(filename, ContentFile(_partner_logo_bytes(name, idx)), save=True)
 
 
 class Command(BaseCommand):
@@ -477,7 +489,7 @@ class Command(BaseCommand):
             ("AI Creators", "https://greeneducations.com"),
         ]):
             p, _ = Partner.objects.get_or_create(name=pname, defaults={"website": pweb, "position": idx, "is_active": True})
-            _attach_partner_logo(p.logo, f"partner-{idx}.png", pname, force_media)
+            _attach_partner_logo(p.logo, f"partner-{idx}.png", pname, idx, force_media)
 
         for slug, kind, ptitle, body in [
             ("about", StaticPage.Kind.ABOUT, "About Green Education", "<p>Green Education empowers learners with practical, project-based courses in AutoCAD, SketchUp, 3D Rendering, Photography, and ChatGPT & AI.</p>"),
