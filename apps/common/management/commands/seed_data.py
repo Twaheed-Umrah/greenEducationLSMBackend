@@ -1,4 +1,5 @@
 """Idempotent full-platform seed command: RBAC, settings, users, catalog, CMS, assessments, enrollments, certificates, engagement, commerce."""
+import hashlib
 import io
 from datetime import timedelta
 from decimal import Decimal
@@ -8,19 +9,35 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 from PIL import Image, ImageDraw
+from reportlab.pdfgen import canvas
 
-from apps.accounts.models import Profile, TeacherAgreement, TeacherProfile, User
-from apps.assessments.models import Assignment, Question, QuestionOption, Quiz, QuizQuestion
-from apps.catalog.models import Bundle, BundleCourse, Category, Course, CourseFAQ, Lesson, Review, Section, Tag, Wishlist
+from apps.accounts.models import Profile, TeacherAgreement, TeacherDocument, TeacherProfile, User
+from apps.assessments.models import Assignment, Attempt, Question, QuestionOption, Quiz, QuizQuestion, RubricCriterion, Submission
+from apps.catalog.models import Bundle, BundleCourse, Category, Course, CourseFAQ, Lesson, LessonResource, Review, Section, Tag, Wishlist
 from apps.certificates.models import Certificate, CertificateTemplate
 from apps.certificates.services import _sign as sign_certificate
-from apps.cms.models import Banner, BlogCategory, BlogPost, FeaturedSection, Menu, Partner, SiteFAQ, StaticPage, Testimonial
-from apps.commerce.models import Coupon, Invoice, LedgerEntry, Order, OrderItem, Payment
-from apps.engagement.models import Announcement, Badge, Bookmark, Discussion, LearnerGoal, LiveClass, Note, Notification, PointsLedger, StreakState, SupportTicket, UserBadge
+from apps.cms.models import Banner, BlogCategory, BlogPost, ContactSubmission, FeaturedSection, Menu, NewsletterSubscriber, Partner, SiteFAQ, StaticPage, Testimonial
+from apps.commerce.models import Cart, CartItem, Coupon, Invoice, LedgerEntry, Order, OrderItem, Payment, ReferralCode
+from apps.common.models import AuditLog
+from apps.engagement.models import Announcement, Attendance, Badge, Bookmark, Discussion, Highlight, LearnerGoal, LiveClass, Message, Note, Notification, PointsLedger, Reply, StreakState, SupportTicket, TicketReply, UserBadge
 from apps.enrollments.models import Enrollment, LearningActivity, LessonProgress
-from apps.payouts.models import TeacherEarning
+from apps.payouts.models import Payout, TeacherEarning
 from apps.rbac.services import seed_defaults as seed_rbac
+from apps.reports.models import ScheduledReport
 from apps.site_config.services import clear_caches, set_feature, set_setting
+
+
+def _pdf_bytes(title: str, subtitle: str) -> bytes:
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.setFont("Helvetica-Bold", 18)
+    c.drawString(72, 740, title[:60])
+    c.setFont("Helvetica", 12)
+    c.drawString(72, 710, subtitle[:90])
+    c.drawString(72, 680, "Green Education — Practical Course Resource PDF")
+    c.showPage()
+    c.save()
+    return buf.getvalue()
 
 
 def _png_bytes(width: int, height: int, bg: tuple[int, int, int], accent: tuple[int, int, int], label: str = "") -> bytes:
@@ -117,9 +134,15 @@ class Command(BaseCommand):
                 "approval_status": TeacherProfile.Approval.APPROVED,
                 "approved_at": now,
                 "approved_by": admin_user,
+                "bank_account_name": "Saad Shamzz",
+                "bank_ifsc": "HDFC0001234",
+                "upi_id": "saad@upi",
             },
         )
         TeacherAgreement.objects.get_or_create(teacher=saad, version="v1.0")
+        if not TeacherDocument.objects.filter(teacher=saad).exists():
+            td = TeacherDocument(teacher=saad, kind=TeacherDocument.Kind.QUALIFICATION, original_name="saad-certification.pdf", status=TeacherDocument.Status.APPROVED, reviewed_by=admin_user, reviewed_at=now)
+            td.file.save("saad-certification.pdf", ContentFile(_pdf_bytes("Instructor Verification", "Saad Shamzz — Certified Design & Visualization Specialist")), save=True)
 
         priya, created = User.objects.get_or_create(
             email="priya@greeneducations.com",
@@ -264,6 +287,21 @@ class Command(BaseCommand):
                     "completion_mode": "manual",
                 },
             )
+            doc_lesson, _ = Lesson.objects.get_or_create(
+                section=sec1, position=2,
+                defaults={
+                    "title": f"{title} — Quick Reference Guide (PDF)",
+                    "type": Lesson.Type.DOCUMENT,
+                    "duration_seconds": 300,
+                    "completion_mode": "manual",
+                },
+            )
+            if not doc_lesson.document_file:
+                doc_lesson.document_file.save(f"{slug}-guide.pdf", ContentFile(_pdf_bytes(title, "Quick Reference Guide & Keyboard Shortcuts")), save=True)
+            if not l1.resources.exists():
+                pdf_bytes = _pdf_bytes(f"{title} Cheat Sheet", "Downloadable lesson resource")
+                res = LessonResource(lesson=l1, title="Course Cheat Sheet (PDF)", size_bytes=len(pdf_bytes), original_name=f"{slug}-cheatsheet.pdf")
+                res.file.save(f"{slug}-cheatsheet.pdf", ContentFile(pdf_bytes), save=True)
             Lesson.objects.get_or_create(
                 section=sec2, position=0,
                 defaults={
@@ -432,8 +470,10 @@ class Command(BaseCommand):
             )
             _attach_image(bp.cover, f"{bslug}.png", 800, 420, (15, 23, 42), (16, 185, 129), btitle)
 
-        # 6. Assessments (Question Bank, Quizzes, Assignments)
-        for c in courses[:2]:
+        # 6. Assessments (Question Bank, Quizzes, Assignments, Sample Attempts & Submissions)
+        seeded_quizzes = []
+        seeded_assignments = []
+        for c in courses:
             q1, _ = Question.objects.get_or_create(
                 owner=c.teacher, course=c, text=f"Which skill is covered first in {c.title}?",
                 defaults={"type": Question.Type.MCQ_SINGLE, "difficulty": Question.Difficulty.EASY, "marks": Decimal("1.00")},
@@ -446,10 +486,14 @@ class Command(BaseCommand):
                 defaults={"created_by": c.teacher, "duration_minutes": 15, "pass_percent": 50, "is_published": True},
             )
             QuizQuestion.objects.get_or_create(quiz=quiz, question=q1, defaults={"position": 1})
-            Assignment.objects.get_or_create(
+            seeded_quizzes.append(quiz)
+            asgn, _ = Assignment.objects.get_or_create(
                 course=c, title=f"{c.title} — Practical Project",
                 defaults={"created_by": c.teacher, "instructions": "Upload your project file or share a link.", "total_marks": Decimal("100.00"), "is_published": True},
             )
+            RubricCriterion.objects.get_or_create(assignment=asgn, position=0, defaults={"title": "Project Accuracy", "description": "Clean layout and proportions", "max_points": Decimal("50.00")})
+            RubricCriterion.objects.get_or_create(assignment=asgn, position=1, defaults={"title": "Presentation", "description": "Final polish and labeling", "max_points": Decimal("50.00")})
+            seeded_assignments.append(asgn)
 
         # 7. Enrollments, Reviews, Certificates, Commerce, Payouts, Engagement
         enr_active, _ = Enrollment.objects.get_or_create(
@@ -520,6 +564,15 @@ class Command(BaseCommand):
             },
         )
 
+        Attempt.objects.get_or_create(
+            quiz=seeded_quizzes[1], user=ayesha, number=1,
+            defaults={"enrollment": enr_active, "status": Attempt.Status.GRADED, "submitted_at": now - timedelta(hours=6), "score": Decimal("1.00"), "max_score": Decimal("1.00"), "percent": Decimal("100.00"), "passed": True},
+        )
+        Submission.objects.get_or_create(
+            assignment=seeded_assignments[1], user=ayesha, attempt_no=1,
+            defaults={"text": "Completed the living room 3D interior layout and attached my portfolio link.", "link_url": "https://greeneducations.com/projects", "status": Submission.Status.SUBMITTED},
+        )
+
         b1, _ = Badge.objects.get_or_create(slug="first-step", defaults={"name": "First Step", "description": "Completed your first lesson", "points": 50})
         Badge.objects.get_or_create(slug="course-finisher", defaults={"name": "Course Finisher", "description": "Completed a full course", "points": 200})
         Badge.objects.get_or_create(slug="streak-7", defaults={"name": "7-Day Streak", "description": "Learned 7 days in a row", "points": 150})
@@ -529,11 +582,17 @@ class Command(BaseCommand):
         LearnerGoal.objects.get_or_create(user=ayesha, defaults={"daily_minutes": 30})
         Note.objects.get_or_create(user=ayesha, lesson=first_lessons[courses[1].pk], position_seconds=0, defaults={"content": "Remember to use shortcut keys for faster 3D navigation."})
         Bookmark.objects.get_or_create(user=ayesha, lesson=first_lessons[courses[1].pk], position_seconds=0, defaults={"label": "Intro & Setup"})
-        Discussion.objects.get_or_create(course=courses[1], user=ayesha, title="Best SketchUp plugins for interiors?", defaults={"lesson": first_lessons[courses[1].pk], "body": "Which plugins do you recommend for beginners?"})
-        LiveClass.objects.get_or_create(
+        Highlight.objects.get_or_create(user=ayesha, lesson=first_lessons[courses[1].pk], text="set up your workspace", defaults={"note": "Key first step", "color": "green"})
+        disc, _ = Discussion.objects.get_or_create(course=courses[1], user=ayesha, title="Best SketchUp plugins for interiors?", defaults={"lesson": first_lessons[courses[1].pk], "body": "Which plugins do you recommend for beginners?"})
+        Reply.objects.get_or_create(discussion=disc, user=saad, defaults={"body": "Start with the built-in Push/Pull and Follow Me tools before adding plugins!", "is_answer": True})
+        if not Message.objects.filter(sender=ayesha, recipient=saad, course=courses[1]).exists():
+            Message.objects.create(sender=ayesha, recipient=saad, course=courses[1], body="Hi Sir, I just started the SketchUp course and loved lesson 1!")
+            Message.objects.create(sender=saad, recipient=ayesha, course=courses[1], body="Welcome Ayesha! Feel free to share your floor plan project when ready.")
+        lc, _ = LiveClass.objects.get_or_create(
             course=courses[1], title="Live Q&A: Interior Floor Planning",
             defaults={"created_by": saad, "start_at": now + timedelta(days=3), "duration_minutes": 60, "provider": LiveClass.Provider.JITSI, "join_url": "https://meet.jit.si/greeneducation-live-1"},
         )
+        Attendance.objects.get_or_create(live_class=lc, user=ayesha, defaults={"status": Attendance.Status.PRESENT, "joined_at": now})
         Announcement.objects.get_or_create(
             title="Welcome to Green Education", course=None,
             defaults={"author": admin_user, "audience": "all", "body": "Explore our new AutoCAD, SketchUp, 3D Rendering, Photography, and ChatGPT & AI courses!"},
@@ -542,10 +601,35 @@ class Command(BaseCommand):
             user=ayesha, dedupe_key="seed:welcome:ayesha",
             defaults={"category": "account", "title": "Welcome to Green Education", "body": "Your learning journey starts today!"},
         )
-        SupportTicket.objects.get_or_create(
+        ticket, _ = SupportTicket.objects.get_or_create(
             user=ayesha, subject="Question about certificate download",
-            defaults={"category": "course", "priority": "normal", "status": SupportTicket.Status.OPEN},
+            defaults={"category": "course", "priority": "normal", "status": SupportTicket.Status.PENDING},
         )
+        if not ticket.replies.exists():
+            TicketReply.objects.create(ticket=ticket, author=admin_user, body="Hi Ayesha, you can download your verified PDF anytime from Student > Certificates.")
+
+        # 8. Cart, Referrals, Payouts, Contact, Newsletter, Scheduled Reports & Audit
+        cart, _ = Cart.objects.get_or_create(user=rohan)
+        CartItem.objects.get_or_create(cart=cart, course=courses[0])
+        ReferralCode.objects.get_or_create(user=ayesha, defaults={"code": "AYESHA10"})
+        Payout.objects.get_or_create(
+            teacher=saad, payment_reference="UTR-SEED-2026-001",
+            defaults={"gross_amount": Decimal("500.00"), "tds_rate": Decimal("10.00"), "tds_amount": Decimal("50.00"), "net_amount": Decimal("450.00"), "status": Payout.Status.PAID, "decided_by": admin_user, "decided_at": now - timedelta(days=1), "paid_by": admin_user, "paid_at": now - timedelta(days=1)},
+        )
+        ContactSubmission.objects.get_or_create(
+            email="visitor@example.com", subject="Corporate training inquiry",
+            defaults={"name": "Vikram Mehta", "message": "We would like to enroll 15 architects in AutoCAD & SketchUp.", "status": ContactSubmission.Status.NEW},
+        )
+        NewsletterSubscriber.objects.get_or_create(
+            email="ayesha@greeneducations.com",
+            defaults={"token_hash": hashlib.sha256(b"seed-sub-1").hexdigest(), "confirmed_at": now},
+        )
+        ScheduledReport.objects.get_or_create(
+            name="Weekly Revenue Summary",
+            defaults={"report": "revenue_summary", "params": {"days": 30}, "fmt": "csv", "recipients": ["admin@greeneducations.com"], "frequency": ScheduledReport.Frequency.WEEKLY, "next_run_at": now + timedelta(days=7), "created_by": admin_user},
+        )
+        if not AuditLog.objects.filter(action="seed.completed").exists():
+            AuditLog.objects.create(actor=admin_user, actor_email=admin_user.email, action="seed.completed", target_type="system", target_repr="Green Education Seed")
 
         clear_caches("all")
         self.stdout.write(self.style.SUCCESS(
