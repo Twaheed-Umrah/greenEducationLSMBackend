@@ -63,10 +63,25 @@ def _country(request):
 class CartView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
 
+    @staticmethod
+    def _cart_items(cart):
+        return [
+            {
+                "id": item.pk,
+                "course_id": item.course_id,
+                "bundle_id": item.bundle_id,
+                "title": item.course.title if item.course_id else item.bundle.title,
+                "gift_to_email": item.gift_to_email,
+            }
+            for item in cart.items.select_related("course", "bundle")
+        ]
+
     def get(self, request):
         cart = _cart(request.user)
         if not cart.items.exists():
-            return Response({"items": [], "total": "0.00", "subtotal": "0.00"})
+            return Response({"items": [], "cart_items": [], "total": "0.00", "subtotal": "0.00",
+                             "coupon_code": cart.coupon_code, "referral_code": cart.referral_code,
+                             "credit_balance": str(pricing.credit_balance(request.user)), "use_credit": cart.use_credit})
         try:
             q = pricing.quote(request.user, _items_from_cart(cart), coupon_code=cart.coupon_code, referral_code=cart.referral_code, use_credit=cart.use_credit, country=_country(request))
         except ServiceError as e:
@@ -74,9 +89,12 @@ class CartView(APIView):
                 cart.coupon_code, cart.referral_code = "", ""
                 cart.save(update_fields=["coupon_code", "referral_code", "updated_at"])
                 q = pricing.quote(request.user, _items_from_cart(cart), use_credit=cart.use_credit, country=_country(request))
-                return Response({**q.as_dict(), "warning": e.message})
+                return Response({**q.as_dict(), "cart_items": self._cart_items(cart), "referral_code": cart.referral_code,
+                                 "credit_balance": str(pricing.credit_balance(request.user)), "use_credit": cart.use_credit, "warning": e.message})
             raise
-        return Response({**q.as_dict(), "coupon_code": cart.coupon_code, "credit_balance": str(pricing.credit_balance(request.user))})
+        return Response({**q.as_dict(), "cart_items": self._cart_items(cart), "coupon_code": cart.coupon_code,
+                         "referral_code": cart.referral_code, "credit_balance": str(pricing.credit_balance(request.user)),
+                         "use_credit": cart.use_credit})
 
     @extend_schema(request=CartItemInput)
     def post(self, request):

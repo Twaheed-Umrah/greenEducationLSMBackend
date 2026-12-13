@@ -103,6 +103,13 @@ class RoleDetailView(APIView):
 class UserRolesView(APIView):
     permission_classes = [IsAuthenticated, require("role.assign")]
 
+    def get(self, request, pk):
+        user = User.objects.filter(pk=pk).first()
+        if not user:
+            raise NotFound("User not found.")
+        roles = user.role_links.values_list("role__code", flat=True)
+        return Response({"roles": sorted(roles)})
+
     def put(self, request, pk):
         user = User.objects.filter(pk=pk).first()
         if not user:

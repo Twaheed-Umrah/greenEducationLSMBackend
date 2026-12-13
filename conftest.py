@@ -10,6 +10,12 @@ PASSWORD = "S3cure-Pass!word9"
 
 @pytest.fixture(autouse=True)
 def _env(settings, db, tmp_path):
+    settings.CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "lms-tests",
+        }
+    }
     cache.clear()
     settings.TESTING = True
     settings.THROTTLE_ENABLED = False          # throttle tests turn it on explicitly

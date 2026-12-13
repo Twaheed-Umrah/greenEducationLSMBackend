@@ -27,7 +27,7 @@ def _course(pk):
 class AdminCourseListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated, require("course.view")]
     serializer_class = CourseWriteSerializer
-    search_fields = ["title", "teacher__email", "teacher__first_name"]
+    search_fields = ["title", "teacher__email", "teacher__name"]
     filterset_fields = ["status", "category", "teacher", "is_featured", "is_trending", "level"]
     ordering_fields = ["created_at", "updated_at", "enrolled_count", "price"]
     ordering = ["-updated_at"]

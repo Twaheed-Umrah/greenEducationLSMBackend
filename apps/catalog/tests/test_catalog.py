@@ -102,6 +102,17 @@ def test_submit_requires_complete_course_then_admin_approves(teacher, admin_user
     assert c.published_at and c.versions.count() >= 1
 
 
+def test_admin_course_search_uses_teacher_name(admin_user, teacher, make_course):
+    teacher.name = "Ada Lovelace"
+    teacher.save(update_fields=["name"])
+    make_course(teacher, title="Searchable course")
+
+    response = auth_client(admin_user).get(f"{API}/admin/courses/?search=Ada")
+
+    assert response.status_code == 200, response.content
+    assert [course["title"] for course in response.json()["results"]] == ["Searchable course"]
+
+
 def test_incomplete_course_cannot_be_submitted(teacher):
     c = Course.objects.create(teacher=teacher, title="Empty Course", slug="empty-course", price=10)
     r = auth_client(teacher).post(f"{API}/teacher/courses/{c.pk}/actions/submit/")
