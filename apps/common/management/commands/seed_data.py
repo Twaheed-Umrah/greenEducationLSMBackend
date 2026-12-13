@@ -4,11 +4,12 @@ import io
 from datetime import timedelta
 from decimal import Decimal
 
+import requests
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from reportlab.pdfgen import canvas
 
 from apps.accounts.models import Profile, TeacherAgreement, TeacherDocument, TeacherProfile, User
@@ -52,18 +53,61 @@ def _png_bytes(width: int, height: int, bg: tuple[int, int, int], accent: tuple[
     return buf.getvalue()
 
 
-def _attach_image(field, filename: str, width: int, height: int, bg: tuple[int, int, int], accent: tuple[int, int, int], label: str = ""):
+def _partner_logo_bytes(name: str) -> bytes:
+    img = Image.new("RGBA", (280, 80), (255, 255, 255, 0))
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle([4, 8, 276, 72], radius=10, fill=(248, 250, 252, 255), outline=(226, 232, 240, 255), width=2)
+    try:
+        font = ImageFont.load_default(size=22)
+    except TypeError:
+        font = ImageFont.load_default()
+    draw.text((28, 28), name[:20], fill=(15, 23, 42, 255), font=font)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _download_or_fallback(url: str, fallback_fn) -> bytes:
+    try:
+        resp = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+        if resp.ok and len(resp.content) > 5000:
+            return resp.content
+    except Exception:
+        pass
+    return fallback_fn()
+
+
+def _attach_photo(field, filename: str, url: str, width: int, height: int, bg: tuple[int, int, int], accent: tuple[int, int, int], label: str = "", force: bool = False):
+    if field and not force:
+        try:
+            if field.size > 15000:
+                return
+        except Exception:
+            return
+    data = _download_or_fallback(url, lambda: _png_bytes(width, height, bg, accent, label))
     if field:
+        field.delete(save=False)
+    field.save(filename, ContentFile(data), save=True)
+
+
+def _attach_partner_logo(field, filename: str, name: str, force: bool = False):
+    if field and not force:
         return
-    field.save(filename, ContentFile(_png_bytes(width, height, bg, accent, label)), save=True)
+    if field:
+        field.delete(save=False)
+    field.save(filename, ContentFile(_partner_logo_bytes(name)), save=True)
 
 
 class Command(BaseCommand):
     help = "Seed complete demo/initial data for all LMS backend features (idempotent)."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--refresh-media", action="store_true", help="Re-download and replace existing seeded images.")
+
     @transaction.atomic
     def handle(self, *args, **options):
         now = timezone.now()
+        force_media = bool(options.get("refresh_media"))
 
         # 1. RBAC & Site Settings
         seed_rbac()
@@ -121,7 +165,7 @@ class Command(BaseCommand):
             saad.set_password("Teacher@123456")
             saad.save()
         saad_prof, _ = Profile.objects.get_or_create(user=saad, defaults={"bio": "Founder & Lead Instructor", "country": "IN"})
-        _attach_image(saad_prof.avatar, "saad.png", 300, 300, (15, 23, 42), (16, 185, 129), "Saad Shamzz")
+        _attach_photo(saad_prof.avatar, "saad.jpg", "https://images.pexels.com/photos/7752811/pexels-photo-7752811.jpeg?auto=compress&cs=tinysrgb&w=600", 300, 300, (15, 23, 42), (16, 185, 129), "Saad Shamzz", force_media)
         TeacherProfile.objects.get_or_create(
             user=saad,
             defaults={
@@ -157,7 +201,7 @@ class Command(BaseCommand):
             priya.set_password("Teacher@123456")
             priya.save()
         priya_prof, _ = Profile.objects.get_or_create(user=priya, defaults={"bio": "Photography & AI Specialist", "country": "IN"})
-        _attach_image(priya_prof.avatar, "priya.png", 300, 300, (30, 41, 59), (59, 130, 246), "Priya Verma")
+        _attach_photo(priya_prof.avatar, "priya.jpg", "https://images.pexels.com/photos/7752805/pexels-photo-7752805.jpeg?auto=compress&cs=tinysrgb&w=600", 300, 300, (30, 41, 59), (59, 130, 246), "Priya Verma", force_media)
         TeacherProfile.objects.get_or_create(
             user=priya,
             defaults={
@@ -187,7 +231,7 @@ class Command(BaseCommand):
             ayesha.set_password("Student@123456")
             ayesha.save()
         ayesha_prof, _ = Profile.objects.get_or_create(user=ayesha, defaults={"bio": "Architecture & interior design learner", "country": "IN", "state": "Delhi"})
-        _attach_image(ayesha_prof.avatar, "ayesha.png", 300, 300, (6, 78, 59), (52, 211, 153), "Ayesha Khan")
+        _attach_photo(ayesha_prof.avatar, "ayesha.jpg", "https://images.pexels.com/photos/16160869/pexels-photo-16160869.jpeg?auto=compress&cs=tinysrgb&w=600", 300, 300, (6, 78, 59), (52, 211, 153), "Ayesha Khan", force_media)
 
         rohan, created = User.objects.get_or_create(
             email="student@greeneducations.com",
@@ -223,15 +267,15 @@ class Command(BaseCommand):
 
         # 4. Courses, Sections, Lessons, FAQs, Reviews
         course_specs = [
-            ("AutoCAD Masterclass", "autocad-masterclass", "Learn 2D drafting, floor plans, and technical drawings.", "autocad", saad, Course.Level.BEGINNER, "1999.00", "1499.00", 600, (15, 23, 42), (220, 38, 38)),
-            ("SketchUp Interior Modeling", "sketchup-interior-modeling", "3D modeling, furniture, and interior layouts.", "sketchup", saad, Course.Level.BEGINNER, "2499.00", "1799.00", 1500, (30, 58, 138), (59, 130, 246)),
-            ("3D Rendering & Visualization", "3d-rendering-visualization", "Realistic interiors, materials, lighting, and rendering.", "3d-rendering", saad, Course.Level.INTERMEDIATE, "2999.00", "2199.00", 1800, (51, 65, 85), (245, 158, 11)),
-            ("Photography Essentials", "photography-essentials", "Camera basics, composition, lighting, and editing.", "photography", priya, Course.Level.BEGINNER, "1499.00", "999.00", 1200, (24, 24, 27), (16, 185, 129)),
-            ("ChatGPT & AI Workflows", "chatgpt-ai-workflows", "Prompting, AI tools, and practical workflows.", "chatgpt-ai", priya, Course.Level.BEGINNER, "999.00", "0.00", 600, (6, 78, 59), (16, 185, 129)),
+            ("AutoCAD Masterclass", "autocad-masterclass", "Learn 2D drafting, floor plans, and technical drawings.", "autocad", saad, Course.Level.BEGINNER, "1999.00", "1499.00", 600, (15, 23, 42), (220, 38, 38), "https://images.pexels.com/photos/3862379/pexels-photo-3862379.jpeg?auto=compress&cs=tinysrgb&w=1200"),
+            ("SketchUp Interior Modeling", "sketchup-interior-modeling", "3D modeling, furniture, and interior layouts.", "sketchup", saad, Course.Level.BEGINNER, "2499.00", "1799.00", 1500, (30, 58, 138), (59, 130, 246), "https://images.pexels.com/photos/28456458/pexels-photo-28456458.jpeg?auto=compress&cs=tinysrgb&w=1200"),
+            ("3D Rendering & Visualization", "3d-rendering-visualization", "Realistic interiors, materials, lighting, and rendering.", "3d-rendering", saad, Course.Level.INTERMEDIATE, "2999.00", "2199.00", 1800, (51, 65, 85), (245, 158, 11), "https://images.pexels.com/photos/33747726/pexels-photo-33747726.png?auto=compress&cs=tinysrgb&w=1200"),
+            ("Photography Essentials", "photography-essentials", "Camera basics, composition, lighting, and editing.", "photography", priya, Course.Level.BEGINNER, "1499.00", "999.00", 1200, (24, 24, 27), (16, 185, 129), "https://images.pexels.com/photos/51383/photo-camera-subject-photographer-51383.jpeg?auto=compress&cs=tinysrgb&w=1200"),
+            ("ChatGPT & AI Workflows", "chatgpt-ai-workflows", "Prompting, AI tools, and practical workflows.", "chatgpt-ai", priya, Course.Level.BEGINNER, "999.00", "0.00", 600, (6, 78, 59), (16, 185, 129), "https://images.pexels.com/photos/41390019/pexels-photo-41390019.jpeg?auto=compress&cs=tinysrgb&w=1200"),
         ]
         courses = []
         first_lessons = {}
-        for title, slug, subtitle, cat_slug, teacher, level, price, disc, dur, bg, acc in course_specs:
+        for title, slug, subtitle, cat_slug, teacher, level, price, disc, dur, bg, acc, img_url in course_specs:
             course, _ = Course.objects.get_or_create(
                 slug=slug,
                 defaults={
@@ -261,7 +305,7 @@ class Command(BaseCommand):
                 },
             )
             course.tags.add(*tags[:3])
-            _attach_image(course.thumbnail, f"{slug}.png", 640, 360, bg, acc, title)
+            _attach_photo(course.thumbnail, f"{slug}.jpg", img_url, 640, 360, bg, acc, title, force_media)
             courses.append(course)
 
             sec1, _ = Section.objects.get_or_create(course=course, position=0, defaults={"title": "Introduction & Setup", "description": "Getting started with tools and workspace."})
@@ -319,7 +363,7 @@ class Command(BaseCommand):
             slug="complete-design-ai-bundle",
             defaults={"title": "Complete Design & AI Bundle", "description": "All 5 flagship Green Education courses in one discounted bundle.", "price": Decimal("4999.00"), "is_active": True},
         )
-        _attach_image(bundle.thumbnail, "bundle.png", 640, 360, (6, 95, 70), (52, 211, 153), "Design & AI Bundle")
+        _attach_photo(bundle.thumbnail, "bundle.jpg", "https://images.pexels.com/photos/1571460/pexels-photo-1571460.jpeg?auto=compress&cs=tinysrgb&w=1200", 640, 360, (6, 95, 70), (52, 211, 153), "Design & AI Bundle", force_media)
         for idx, c in enumerate(courses):
             BundleCourse.objects.get_or_create(bundle=bundle, course=c, defaults={"position": idx})
         Wishlist.objects.get_or_create(user=ayesha, course=courses[2])
@@ -335,7 +379,7 @@ class Command(BaseCommand):
                 "is_active": True,
             },
         )
-        _attach_image(hero.image, "hero.png", 1200, 720, (6, 78, 59), (16, 185, 129), "Green Education")
+        _attach_photo(hero.image, "hero.jpg", "https://images.pexels.com/photos/8199137/pexels-photo-8199137.jpeg?auto=compress&cs=tinysrgb&w=1400", 1200, 720, (6, 78, 59), (16, 185, 129), "Green Education", force_media)
 
         strip, _ = Banner.objects.get_or_create(
             placement=Banner.Placement.STRIP, position=0,
@@ -347,7 +391,7 @@ class Command(BaseCommand):
                 "is_active": True,
             },
         )
-        _attach_image(strip.image, "strip.png", 640, 320, (16, 185, 129), (6, 78, 59), "Start Learning")
+        _attach_photo(strip.image, "strip.jpg", "https://images.pexels.com/photos/3184291/pexels-photo-3184291.jpeg?auto=compress&cs=tinysrgb&w=1200", 640, 320, (16, 185, 129), (6, 78, 59), "Start Learning", force_media)
 
         sec_courses, _ = FeaturedSection.objects.get_or_create(
             title="Explore Our Courses",
@@ -414,7 +458,7 @@ class Command(BaseCommand):
                 "is_active": True,
             },
         )
-        _attach_image(t1.avatar, "testi-ayesha.png", 160, 160, (6, 78, 59), (52, 211, 153), "AK")
+        _attach_photo(t1.avatar, "testi-ayesha.jpg", "https://images.pexels.com/photos/16160869/pexels-photo-16160869.jpeg?auto=compress&cs=tinysrgb&w=400", 160, 160, (6, 78, 59), (52, 211, 153), "AK", force_media)
         t2, _ = Testimonial.objects.get_or_create(
             name="Rohan Sharma",
             defaults={
@@ -425,15 +469,15 @@ class Command(BaseCommand):
                 "is_active": True,
             },
         )
-        _attach_image(t2.avatar, "testi-rohan.png", 160, 160, (30, 58, 138), (96, 165, 250), "RS")
+        _attach_photo(t2.avatar, "testi-rohan.jpg", "https://images.pexels.com/photos/2379004/pexels-photo-2379004.jpeg?auto=compress&cs=tinysrgb&w=400", 160, 160, (30, 58, 138), (96, 165, 250), "RS", force_media)
 
-        for idx, (pname, pweb, bg) in enumerate([
-            ("Design Studio", "https://greeneducations.com", (15, 23, 42)),
-            ("ArchLabs", "https://greeneducations.com", (6, 78, 59)),
-            ("AI Creators", "https://greeneducations.com", (30, 58, 138)),
+        for idx, (pname, pweb) in enumerate([
+            ("Design Studio", "https://greeneducations.com"),
+            ("ArchLabs", "https://greeneducations.com"),
+            ("AI Creators", "https://greeneducations.com"),
         ]):
             p, _ = Partner.objects.get_or_create(name=pname, defaults={"website": pweb, "position": idx, "is_active": True})
-            _attach_image(p.logo, f"partner-{idx}.png", 240, 80, bg, (16, 185, 129), pname)
+            _attach_partner_logo(p.logo, f"partner-{idx}.png", pname, force_media)
 
         for slug, kind, ptitle, body in [
             ("about", StaticPage.Kind.ABOUT, "About Green Education", "<p>Green Education empowers learners with practical, project-based courses in AutoCAD, SketchUp, 3D Rendering, Photography, and ChatGPT & AI.</p>"),
@@ -452,9 +496,9 @@ class Command(BaseCommand):
             SiteFAQ.objects.get_or_create(question=fq, defaults={"category": fcat, "answer": fa, "position": idx, "is_active": True})
 
         bcat, _ = BlogCategory.objects.get_or_create(slug="guides", defaults={"name": "Career & Guides"})
-        for bslug, btitle, bexcerpt in [
-            ("getting-started-with-autocad", "Getting Started with AutoCAD for Interior Design", "Essential commands and drafting habits every beginner should know."),
-            ("ai-workflows-for-architects", "5 Practical ChatGPT & AI Workflows for Designers", "Speed up concepting, client briefs, and documentation with AI."),
+        for bslug, btitle, bexcerpt, burl in [
+            ("getting-started-with-autocad", "Getting Started with AutoCAD for Interior Design", "Essential commands and drafting habits every beginner should know.", "https://images.pexels.com/photos/28976800/pexels-photo-28976800.jpeg?auto=compress&cs=tinysrgb&w=1200"),
+            ("ai-workflows-for-architects", "5 Practical ChatGPT & AI Workflows for Designers", "Speed up concepting, client briefs, and documentation with AI.", "https://images.pexels.com/photos/8386440/pexels-photo-8386440.jpeg?auto=compress&cs=tinysrgb&w=1200"),
         ]:
             bp, _ = BlogPost.objects.get_or_create(
                 slug=bslug,
@@ -468,7 +512,7 @@ class Command(BaseCommand):
                     "published_at": now - timedelta(days=3),
                 },
             )
-            _attach_image(bp.cover, f"{bslug}.png", 800, 420, (15, 23, 42), (16, 185, 129), btitle)
+            _attach_photo(bp.cover, f"{bslug}.jpg", burl, 800, 420, (15, 23, 42), (16, 185, 129), btitle, force_media)
 
         # 6. Assessments (Question Bank, Quizzes, Assignments, Sample Attempts & Submissions)
         seeded_quizzes = []
