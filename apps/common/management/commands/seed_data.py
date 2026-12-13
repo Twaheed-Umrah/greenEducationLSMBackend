@@ -57,18 +57,35 @@ def _partner_logo_bytes(name: str, idx: int = 0) -> bytes:
     img = Image.new("RGBA", (320, 88), (255, 255, 255, 0))
     draw = ImageDraw.Draw(img)
     draw.rounded_rectangle([2, 6, 318, 82], radius=12, fill=(255, 255, 255, 255), outline=(226, 232, 240, 255), width=2)
-    colors = [(5, 150, 105, 255), (37, 99, 235, 255), (124, 58, 237, 255)]
+    colors = [
+        (5, 150, 105, 255),
+        (37, 99, 235, 255),
+        (124, 58, 237, 255),
+        (217, 119, 6, 255),
+        (225, 29, 72, 255),
+        (13, 148, 136, 255),
+    ]
     accent = colors[idx % len(colors)]
     # Clean geometric brand emblem on the left
-    if idx % 3 == 0:
+    shape = idx % 6
+    if shape == 0:
         draw.rounded_rectangle([18, 22, 62, 66], radius=8, fill=accent)
         draw.rectangle([29, 33, 51, 55], outline=(255, 255, 255, 255), width=3)
-    elif idx % 3 == 1:
+    elif shape == 1:
         draw.polygon([(40, 20), (64, 66), (16, 66)], fill=accent)
         draw.polygon([(40, 36), (52, 60), (28, 60)], fill=(255, 255, 255, 255))
-    else:
+    elif shape == 2:
         draw.ellipse([18, 22, 62, 66], fill=accent)
         draw.ellipse([30, 34, 50, 54], fill=(255, 255, 255, 255))
+    elif shape == 3:
+        draw.polygon([(40, 20), (62, 44), (40, 68), (18, 44)], fill=accent)
+        draw.ellipse([33, 37, 47, 51], fill=(255, 255, 255, 255))
+    elif shape == 4:
+        draw.rounded_rectangle([18, 22, 62, 66], radius=14, fill=accent)
+        draw.line([(28, 54), (40, 30), (52, 54)], fill=(255, 255, 255, 255), width=4)
+    else:
+        draw.ellipse([18, 22, 62, 66], fill=accent)
+        draw.rectangle([30, 34, 50, 54], outline=(255, 255, 255, 255), width=3)
     try:
         font = ImageFont.load_default(size=24)
     except TypeError:
@@ -487,6 +504,9 @@ class Command(BaseCommand):
             ("Design Studio", "https://greeneducations.com"),
             ("ArchLabs", "https://greeneducations.com"),
             ("AI Creators", "https://greeneducations.com"),
+            ("CADWorks", "https://greeneducations.com"),
+            ("RenderForge", "https://greeneducations.com"),
+            ("PixelCraft", "https://greeneducations.com"),
         ]):
             p, _ = Partner.objects.get_or_create(name=pname, defaults={"website": pweb, "position": idx, "is_active": True})
             _attach_partner_logo(p.logo, f"partner-{idx}.png", pname, idx, force_media)
