@@ -56,7 +56,9 @@ class HomeView(APIView):
                     "testimonials": TestimonialSerializer(Testimonial.objects.filter(is_active=True), many=True, context=ctx).data,
                     "partners": PartnerSerializer(Partner.objects.filter(is_active=True), many=True, context=ctx).data}
             cache.set(services.HOME_KEY, data, services.HOME_TTL)
-        return Response(data)
+        resp = Response(data)
+        resp["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+        return resp
 
 
 class PageListView(generics.ListAPIView):
@@ -107,7 +109,9 @@ class MenuView(APIView):
 
     @extend_schema(tags=["CMS"], summary="Header and footer menus", responses=Obj("Menus"))
     def get(self, request):
-        return Response({m.location: MenuSerializer(m).data for m in Menu.objects.all()})
+        resp = Response({m.location: MenuSerializer(m).data for m in Menu.objects.all()})
+        resp["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+        return resp
 
 
 class BlogListView(generics.ListAPIView):
