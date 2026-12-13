@@ -251,7 +251,7 @@ TEACHER_INVITE_TTL_DAYS = env.int("TEACHER_INVITE_TTL_DAYS", default=7)
 ACCOUNT_DELETION_GRACE_DAYS = env.int("ACCOUNT_DELETION_GRACE_DAYS", default=14)
 IMPERSONATION_MAX_MINUTES = env.int("IMPERSONATION_MAX_MINUTES", default=30)
 TOTP_ISSUER = env("TOTP_ISSUER", default=SITE_NAME)
-MFA_REQUIRED_ROLES = env.list("MFA_REQUIRED_ROLES", default=["super_admin"])
+MFA_REQUIRED_ROLES = env.list("MFA_REQUIRED_ROLES", default=[])
 
 # ------------------------------------------------------------------------------------------------ 20. Razorpay & commerce
 RAZORPAY_KEY_ID = env("RAZORPAY_KEY_ID", default="")
