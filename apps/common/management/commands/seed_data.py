@@ -552,7 +552,7 @@ class Command(BaseCommand):
             razorpay_order_id="order_seed_0001",
             defaults={"order": order, "razorpay_payment_id": "pay_seed_0001", "status": Payment.Status.CAPTURED, "amount_paise": 212282, "method": "upi", "captured_at": now - timedelta(days=2)},
         )
-        Invoice.objects.get_or_create(order=order, defaults={"number": "INV-2026-0001", "subtotal": Decimal("1799.00"), "tax_total": Decimal("323.82"), "total": Decimal("2122.82")})
+        Invoice.objects.get_or_create(order=order, defaults={"number": "INV-2026-0001", "subtotal": Decimal("1799.00"), "discount_total": Decimal("0.00"), "tax_total": Decimal("323.82"), "total": Decimal("2122.82")})
         LedgerEntry.objects.get_or_create(key="seed:sale:order1", defaults={"entry_type": LedgerEntry.Type.PAYMENT, "order": order, "amount": Decimal("2122.82"), "description": "Seed order payment"})
         TeacherEarning.objects.get_or_create(
             order_item=oi,
@@ -599,7 +599,7 @@ class Command(BaseCommand):
         )
         Notification.objects.get_or_create(
             user=ayesha, dedupe_key="seed:welcome:ayesha",
-            defaults={"category": "account", "title": "Welcome to Green Education", "body": "Your learning journey starts today!"},
+            defaults={"category": "account", "key": "welcome", "title": "Welcome to Green Education", "body": "Your learning journey starts today!"},
         )
         ticket, _ = SupportTicket.objects.get_or_create(
             user=ayesha, subject="Question about certificate download",
