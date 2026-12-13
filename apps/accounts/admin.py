@@ -23,7 +23,7 @@ from .models import (
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     ordering = ("-id",)
-    list_display = ("id", "email", "name", "role", "status", "is_staff", "is_active", "date_joined")
+    list_display = ("id", "email", "name", "role", "status", "is_staff", "is_superuser", "is_active", "date_joined")
     list_filter = ("role", "status", "is_staff", "is_active", "is_superuser")
     search_fields = ("email", "name", "mobile")
     readonly_fields = ("last_login", "date_joined", "password_changed_at")
@@ -39,7 +39,7 @@ class UserAdmin(BaseUserAdmin):
             None,
             {
                 "classes": ("wide",),
-                "fields": ("email", "name", "role", "status", "password1", "password2", "is_staff", "is_active"),
+                "fields": ("email", "name", "role", "status", "password1", "password2", "is_staff", "is_superuser", "is_active"),
             },
         ),
     )
