@@ -476,7 +476,7 @@ class Command(BaseCommand):
         for c in courses:
             q1, _ = Question.objects.get_or_create(
                 owner=c.teacher, course=c, text=f"Which skill is covered first in {c.title}?",
-                defaults={"type": Question.Type.MCQ_SINGLE, "difficulty": Question.Difficulty.EASY, "marks": Decimal("1.00")},
+                defaults={"type": Question.Type.SINGLE, "difficulty": Question.Difficulty.EASY, "marks": Decimal("1.00")},
             )
             if not q1.options.exists():
                 QuestionOption.objects.create(question=q1, text="Workspace setup & core tools", is_correct=True, position=0)
