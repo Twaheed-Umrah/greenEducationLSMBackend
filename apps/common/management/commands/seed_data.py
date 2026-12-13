@@ -505,11 +505,11 @@ class Command(BaseCommand):
             defaults={"status": Enrollment.Status.COMPLETED, "source": Enrollment.Source.FREE, "progress_percent": Decimal("100.00"), "completed_at": now - timedelta(days=1), "last_lesson": first_lessons[courses[4].pk], "last_accessed_at": now},
         )
         LessonProgress.objects.get_or_create(enrollment=enr_done, lesson=first_lessons[courses[4].pk], defaults={"completed": True, "completed_at": now - timedelta(days=1), "watched_seconds": 300})
-        LearningActivity.objects.get_or_create(user=ayesha, day=now.date(), defaults={"seconds_watched": 900, "lessons_completed": 1})
+        LearningActivity.objects.get_or_create(user=ayesha, course=courses[4], day=now.date(), defaults={"seconds": 900, "lessons_completed": 1})
 
         Review.objects.get_or_create(
             course=courses[1], user=ayesha,
-            defaults={"rating": 5, "title": "Super practical!", "body": "The SketchUp interior modeling workflow is easy to follow and practical.", "status": Review.Status.PUBLISHED},
+            defaults={"rating": 5, "comment": "Super practical! The SketchUp interior modeling workflow is easy to follow and practical.", "status": Review.Status.PUBLISHED},
         )
 
         tmpl, _ = CertificateTemplate.objects.get_or_create(
@@ -553,7 +553,7 @@ class Command(BaseCommand):
             defaults={"order": order, "razorpay_payment_id": "pay_seed_0001", "status": Payment.Status.CAPTURED, "amount_paise": 212282, "method": "upi", "captured_at": now - timedelta(days=2)},
         )
         Invoice.objects.get_or_create(order=order, defaults={"number": "INV-2026-0001", "subtotal": Decimal("1799.00"), "tax_total": Decimal("323.82"), "total": Decimal("2122.82")})
-        LedgerEntry.objects.get_or_create(key="seed:sale:order1", defaults={"kind": LedgerEntry.Kind.SALE, "order": order, "user": ayesha, "amount": Decimal("2122.82")})
+        LedgerEntry.objects.get_or_create(key="seed:sale:order1", defaults={"entry_type": LedgerEntry.Type.PAYMENT, "order": order, "amount": Decimal("2122.82"), "description": "Seed order payment"})
         TeacherEarning.objects.get_or_create(
             order_item=oi,
             defaults={
@@ -573,11 +573,11 @@ class Command(BaseCommand):
             defaults={"text": "Completed the living room 3D interior layout and attached my portfolio link.", "link_url": "https://greeneducations.com/projects", "status": Submission.Status.SUBMITTED},
         )
 
-        b1, _ = Badge.objects.get_or_create(slug="first-step", defaults={"name": "First Step", "description": "Completed your first lesson", "points": 50})
-        Badge.objects.get_or_create(slug="course-finisher", defaults={"name": "Course Finisher", "description": "Completed a full course", "points": 200})
-        Badge.objects.get_or_create(slug="streak-7", defaults={"name": "7-Day Streak", "description": "Learned 7 days in a row", "points": 150})
+        b1, _ = Badge.objects.get_or_create(code="first-step", defaults={"name": "First Step", "description": "Completed your first lesson", "points": 50})
+        Badge.objects.get_or_create(code="course-finisher", defaults={"name": "Course Finisher", "description": "Completed a full course", "points": 200})
+        Badge.objects.get_or_create(code="streak-7", defaults={"name": "7-Day Streak", "description": "Learned 7 days in a row", "points": 150})
         UserBadge.objects.get_or_create(user=ayesha, badge=b1)
-        StreakState.objects.get_or_create(user=ayesha, defaults={"current_streak": 3, "longest_streak": 5, "last_active_day": now.date()})
+        StreakState.objects.get_or_create(user=ayesha, defaults={"current": 3, "longest": 5, "last_active_date": now.date()})
         PointsLedger.objects.get_or_create(key="seed:ayesha:welcome", defaults={"user": ayesha, "points": 50, "reason": "Welcome bonus"})
         LearnerGoal.objects.get_or_create(user=ayesha, defaults={"daily_minutes": 30})
         Note.objects.get_or_create(user=ayesha, lesson=first_lessons[courses[1].pk], position_seconds=0, defaults={"content": "Remember to use shortcut keys for faster 3D navigation."})
