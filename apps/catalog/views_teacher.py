@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.common.audit import log_action
 from apps.common.exceptions import Forbidden, NotFound, ServiceError
-from apps.common.permissions import IsApprovedTeacher, has_role
+from apps.common.permissions import IsApprovedTeacher, has_role, require
 from apps.common.throttling import throttled
 from apps.common.uploads import validate_upload
 
@@ -48,6 +48,7 @@ class TeacherOnly(IsApprovedTeacher):
 class TeacherCourseListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsAuthenticated, TeacherOnly]
     serializer_class = CourseWriteSerializer
+    http_method_names = ["get", "head", "options"]
     search_fields = ["title"]
     filterset_fields = ["status", "category"]
     ordering = ["-updated_at"]
@@ -65,7 +66,7 @@ class TeacherCourseListCreateView(generics.ListCreateAPIView):
 class TeacherCourseDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, TeacherOnly]
     serializer_class = CourseWriteSerializer
-    http_method_names = ["get", "patch", "delete", "head", "options"]
+    http_method_names = ["get", "head", "options"]
 
     def get_object(self):
         return own_course_or_404(self.request.user, self.kwargs["pk"], content=self.request.method == "GET" or True)
@@ -349,7 +350,7 @@ class TeacherFAQDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(tags=["teacher-courses"])
 class TeacherRegionalPriceView(generics.ListCreateAPIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, require("course.update")]
     serializer_class = RegionalPriceSerializer
     pagination_class = None
 
@@ -369,7 +370,7 @@ class TeacherRegionalPriceView(generics.ListCreateAPIView):
 
 @extend_schema(tags=["teacher-courses"], request=None, responses={204: None})
 class TeacherRegionalPriceDeleteView(APIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, require("course.update")]
 
     def delete(self, request, course_id, country):
         c = own_course_or_404(request.user, course_id)
@@ -381,7 +382,7 @@ class TeacherRegionalPriceDeleteView(APIView):
 class TeacherCourseStaffView(generics.ListCreateAPIView):
     """Co-instructors and teaching assistants. Only the course owner may delegate."""
 
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, require("course.update")]
     serializer_class = CourseStaffSerializer
     pagination_class = None
 
@@ -403,7 +404,7 @@ class TeacherCourseStaffView(generics.ListCreateAPIView):
 
 @extend_schema(tags=["teacher-courses"], request=None, responses={204: None})
 class TeacherCourseStaffDeleteView(APIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, require("course.update")]
 
     def delete(self, request, course_id, pk):
         c = own_course_or_404(request.user, course_id, owner_only=True)

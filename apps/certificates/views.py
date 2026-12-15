@@ -57,7 +57,7 @@ class VerifyCertificateView(APIView):
 # ------------------------------------------------------------------ teacher (read only)
 @extend_schema(tags=["teacher-certificates"], responses=AdminCertificateSerializer(many=True))
 class TeacherCertificatesView(generics.ListAPIView):
-    permission_classes = [IsAuthenticated, IsApprovedTeacher]
+    permission_classes = [IsAuthenticated, require("certificate.view")]
     serializer_class = AdminCertificateSerializer
     filterset_fields = ["course", "status"]
 

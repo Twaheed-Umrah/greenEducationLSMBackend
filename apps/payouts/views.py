@@ -20,7 +20,7 @@ from .models import Payout, TeacherEarning
 from .serializers import AdminPayoutSerializer, EarningSerializer, PayoutDetailSerializer, PayoutSerializer
 
 Obj = passthrough
-TEACHER = [IsAuthenticated, IsApprovedTeacher]
+TEACHER = [IsAuthenticated, require("payout.view")]
 
 
 def _page(request, qs, ser, **ctx):

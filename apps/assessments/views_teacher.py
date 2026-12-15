@@ -19,7 +19,7 @@ from apps.catalog.models import Course
 from apps.common import exports
 from apps.common.audit import log_action
 from apps.common.exceptions import Conflict, NotFound, ServiceError
-from apps.common.permissions import IsApprovedTeacher
+from apps.common.permissions import IsApprovedTeacher, require
 from apps.common.throttling import throttled
 from apps.common.uploads import validate_upload
 
@@ -78,9 +78,12 @@ QUESTION_PARAMS = [OpenApiParameter("type", str), OpenApiParameter("difficulty",
                    OpenApiParameter("is_active", bool), OpenApiParameter("q", str, description="text/topic search")]
 
 
+QUESTION_ADMIN_PERMS = [IsAuthenticated, require("question.view")]
+
+
 @extend_schema(tags=["teacher-questions"])
 class TeacherQuestionListCreateView(generics.ListCreateAPIView):
-    permission_classes = PERMS
+    permission_classes = QUESTION_ADMIN_PERMS
     ordering_fields = ["created_at", "updated_at", "difficulty", "marks"]
     ordering = ["-created_at"]
 
@@ -111,7 +114,7 @@ class TeacherQuestionListCreateView(generics.ListCreateAPIView):
 
 @extend_schema(tags=["teacher-questions"])
 class TeacherQuestionDetailView(APIView):
-    permission_classes = PERMS
+    permission_classes = QUESTION_ADMIN_PERMS
 
     @extend_schema(responses=QuestionSerializer)
     def get(self, request, pk):
@@ -146,7 +149,7 @@ class TeacherQuestionDetailView(APIView):
 
 @extend_schema(tags=["teacher-questions"], request=None, responses={201: QuestionSerializer})
 class TeacherQuestionDuplicateView(APIView):
-    permission_classes = PERMS
+    permission_classes = QUESTION_ADMIN_PERMS
 
     def post(self, request, pk):
         copy = authoring.duplicate_question(request.user, authoring.question_for_author(request.user, pk))
@@ -156,7 +159,7 @@ class TeacherQuestionDuplicateView(APIView):
 @extend_schema(tags=["teacher-questions"])
 @throttled("upload")
 class TeacherQuestionMediaView(APIView):
-    permission_classes = PERMS
+    permission_classes = QUESTION_ADMIN_PERMS
     parser_classes = [MultiPartParser, FormParser]
 
     @extend_schema(request={"multipart/form-data": QuestionMediaSerializer}, responses=QuestionSerializer)
@@ -189,7 +192,7 @@ class TeacherQuestionMediaView(APIView):
 class TeacherQuestionImportView(APIView):
     """CSV/XLSX import. All rows are validated first; with skip_invalid=false any bad row rejects the whole file with row-level errors."""
 
-    permission_classes = PERMS
+    permission_classes = QUESTION_ADMIN_PERMS
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -204,7 +207,7 @@ class TeacherQuestionImportView(APIView):
 
 @extend_schema(tags=["teacher-questions"], parameters=[OpenApiParameter("fmt", str, enum=["csv", "xlsx"]), *QUESTION_PARAMS], responses={200: bytes})
 class TeacherQuestionExportView(APIView):
-    permission_classes = PERMS
+    permission_classes = QUESTION_ADMIN_PERMS
 
     def get(self, request):
         fmt = request.query_params.get("fmt", "csv")
@@ -220,7 +223,7 @@ class TeacherQuestionExportView(APIView):
 class TeacherQuestionTemplateView(APIView):
     """Blank import template with one worked example per question family."""
 
-    permission_classes = PERMS
+    permission_classes = QUESTION_ADMIN_PERMS
 
     def get(self, request):
         ex = [["single", "Capital of France?", "Paris", "Rome", "Berlin", "", "", "", "", "", "", "", "1", "1", "0", "easy", "geography", "europe,capitals", "Paris is the capital.", ""],
