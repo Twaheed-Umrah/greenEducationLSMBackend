@@ -6,7 +6,7 @@ import subprocess
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -41,6 +41,13 @@ def own_course_or_404(user, pk, *, content=True, owner_only=False) -> Course:
 
 class TeacherOnly(IsApprovedTeacher):
     pass
+
+
+class CurriculumPermission(BasePermission):
+    """Allow admins with course.update permission (and approved teachers)."""
+
+    def has_permission(self, request, view):
+        return bool(require("course.update")().has_permission(request, view) or IsApprovedTeacher().has_permission(request, view))
 
 
 # ---------------------------------------------------------------- courses
@@ -113,7 +120,7 @@ class TeacherCourseActionView(APIView):
 @extend_schema(tags=["teacher-courses"], request={"multipart/form-data": CourseMediaUploadSerializer}, responses={200: CourseWriteSerializer})
 @throttled("upload")
 class TeacherCourseMediaView(APIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, pk):
@@ -140,7 +147,7 @@ class TeacherCourseVersionsView(generics.ListAPIView):
 # ---------------------------------------------------------------- curriculum
 @extend_schema(tags=["teacher-curriculum"])
 class TeacherSectionListCreateView(generics.ListCreateAPIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
     serializer_class = SectionWriteSerializer
     pagination_class = None
 
@@ -163,7 +170,7 @@ def _section(user, pk) -> Section:
 
 @extend_schema(tags=["teacher-curriculum"])
 class TeacherSectionDetailView(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
     serializer_class = SectionWriteSerializer
     http_method_names = ["get", "patch", "delete", "head", "options"]
 
@@ -177,7 +184,7 @@ class TeacherSectionDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(tags=["teacher-curriculum"], request=ReorderSerializer, responses={200: None})
 class TeacherSectionReorderView(APIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
 
     def post(self, request, course_id):
         c = own_course_or_404(request.user, course_id)
@@ -189,7 +196,7 @@ class TeacherSectionReorderView(APIView):
 
 @extend_schema(tags=["teacher-curriculum"], request=ReorderSerializer, responses={200: None})
 class TeacherLessonReorderView(APIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
 
     def post(self, request, section_id):
         s = _section(request.user, section_id)
@@ -201,7 +208,7 @@ class TeacherLessonReorderView(APIView):
 
 @extend_schema(tags=["teacher-curriculum"], request=MoveLessonSerializer, responses={200: None})
 class TeacherLessonMoveView(APIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
 
     def post(self, request, pk):
         lesson = _lesson(request.user, pk)
@@ -213,7 +220,7 @@ class TeacherLessonMoveView(APIView):
 
 @extend_schema(tags=["teacher-curriculum"])
 class TeacherLessonCreateView(generics.CreateAPIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
     serializer_class = LessonTeacherSerializer
 
     def perform_create(self, ser):
@@ -225,7 +232,7 @@ class TeacherLessonCreateView(generics.CreateAPIView):
 
 @extend_schema(tags=["teacher-curriculum"], responses=LessonTeacherSerializer(many=True))
 class TeacherSectionLessonsView(generics.ListAPIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
     serializer_class = LessonTeacherSerializer
     pagination_class = None
 
@@ -243,7 +250,7 @@ def _lesson(user, pk) -> Lesson:
 
 @extend_schema(tags=["teacher-curriculum"])
 class TeacherLessonDetailView(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
     serializer_class = LessonTeacherSerializer
     http_method_names = ["get", "patch", "delete", "head", "options"]
 
@@ -271,7 +278,7 @@ def _process_media_async(lesson_id):
 @extend_schema(tags=["teacher-curriculum"], request={"multipart/form-data": LessonUploadSerializer}, responses={201: None})
 @throttled("upload")
 class TeacherLessonUploadView(APIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, pk):
@@ -311,7 +318,7 @@ class TeacherLessonUploadView(APIView):
 
 @extend_schema(tags=["teacher-curriculum"], request=None, responses={204: None})
 class TeacherLessonResourceDeleteView(APIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
 
     def delete(self, request, pk, resource_id):
         lesson = _lesson(request.user, pk)
@@ -324,7 +331,7 @@ class TeacherLessonResourceDeleteView(APIView):
 # ---------------------------------------------------------------- course extras
 @extend_schema(tags=["teacher-courses"])
 class TeacherFAQView(generics.ListCreateAPIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
     serializer_class = FAQWriteSerializer
     pagination_class = None
 
@@ -337,7 +344,7 @@ class TeacherFAQView(generics.ListCreateAPIView):
 
 @extend_schema(tags=["teacher-courses"])
 class TeacherFAQDetailView(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = [IsAuthenticated, TeacherOnly]
+    permission_classes = [IsAuthenticated, CurriculumPermission]
     serializer_class = FAQWriteSerializer
 
     def get_object(self):

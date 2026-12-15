@@ -42,9 +42,11 @@ def unique_slug(model, text: str, field: str = "slug", max_len: int = 100) -> st
 
 
 def can_manage_course(user, course: Course, content: bool = True) -> bool:
-    """Owner always; co-instructors/assistants per their flags (content=True needs can_edit_content)."""
+    """Owner always; admins with course.update; co-instructors/assistants per their flags."""
     if not user or not user.pk:
         return False
+    if user_has_perm(user, "course.update"):
+        return True
     if course.teacher_id == user.pk:
         return True
     staff = CourseStaff.objects.filter(course=course, user=user).first()
