@@ -83,7 +83,10 @@ QUESTION_ADMIN_PERMS = [IsAuthenticated, require("question.view")]
 
 @extend_schema(tags=["teacher-questions"])
 class TeacherQuestionListCreateView(generics.ListCreateAPIView):
-    permission_classes = QUESTION_ADMIN_PERMS
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [cls() for cls in PERMS]
+        return [cls() for cls in QUESTION_ADMIN_PERMS]
     ordering_fields = ["created_at", "updated_at", "difficulty", "marks"]
     ordering = ["-created_at"]
 
